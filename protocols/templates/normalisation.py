@@ -87,28 +87,25 @@ from pylabrobot.resources import (  # noqa: E402
   hamilton_96_tiprack_300uL_filter,
 )
 
-from star_agent.deck import standard_deck  # noqa: E402
+from star_agent.deck import DeckPlan  # noqa: E402
+from star_agent.helpers import racks_needed  # noqa: E402
 
 TIP_RACKS = {50: hamilton_96_tiprack_50uL_filter, 300: hamilton_96_tiprack_300uL_filter}
 
 
 def build_deck(params):
   transfers, _ = plan(params)
-  deck = standard_deck(with_tips=False)
-  tip_carrier = deck.get_resource("tip_carrier_2")
-  for i in range(2):
-    tip_carrier[i] = TIP_RACKS[params["tip_volume"]](name=f"norm_tips_{i + 1}")
-
-  carrier = deck.get_resource("plate_carrier_1")
-  carrier[0] = source = cor_96_wellplate_360uL_Fb(name="sample_plate")
-  carrier[1] = cor_96_wellplate_360uL_Fb(name="normalised_plate")
+  deck_plan = DeckPlan()
+  n_columns = 1 + len({w[1:] for w, s, _ in transfers if s > 0})  # diluent set + one per column
+  for i in range(racks_needed(n_columns * 8)):
+    deck_plan.add(TIP_RACKS[params["tip_volume"]](name=f"norm_tips_{i + 1}"), role="tips")
+  source = deck_plan.add(cor_96_wellplate_360uL_Fb(name="sample_plate"), role="source")
   for well, _, _ in transfers:
     source.get_well(well).tracker.set_volume(params["source_volume_per_well"])
-
-  deck.get_resource("trough_carrier_1")[0] = trough = hamilton_1_trough_200mL_Vb(
-    name="diluent_trough")
+  trough = deck_plan.add(hamilton_1_trough_200mL_Vb(name="diluent_trough"), role="source")
   trough.tracker.set_volume(params["diluent_trough_volume"])
-  return deck
+  deck_plan.add(cor_96_wellplate_360uL_Fb(name="normalised_plate"), role="destination")
+  return deck_plan.build()
 
 
 # %% Protocol

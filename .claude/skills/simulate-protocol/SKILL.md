@@ -12,7 +12,8 @@ description: Simulate an existing STAR protocol file, explain the results and er
    hardware.
 2. If the user wants different parameter values for this run, edit `PARAMS` (and say so), or
    for a one-off check use `star_agent.runtime.run_protocol` with `params_with_overrides`.
-3. Run `python <file>.py` from the repo root. Read `outputs/<name>/report.md` and `checklist.md`.
+3. Run `python <file>.py` from the repo root. Read `outputs/<name>/report.md` and `checklist.md`;
+   the printable deck map is `outputs/<name>/deck_map.html`.
 4. Explain:
    - PASSED/FAILED. For failures: what would have happened on the robot, in lab terms (e.g.
      "the tips would have run dry: well C3 only has 30 uL and the protocol takes 31.25 uL").

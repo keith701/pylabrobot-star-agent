@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Dict, List, Tuple
 from pylabrobot.resources import Carrier, Container, Deck, ItemizedResource, Plate, Resource, TipRack
 
 from star_agent import config
+from star_agent.deck import hamilton_part
 
 if TYPE_CHECKING:
   from star_agent.runtime import RunResult
@@ -88,7 +89,8 @@ def _carrier_rows(deck: Deck) -> List[Tuple[str, str, str, str]]:
             what = "(empty, or any tip rack: not used)"
         else:
           what = f"{child.name} ({child.model})"
-        rows.append((track, f"{carrier.name} ({carrier.model})", str(i + 1), what))
+        rows.append((track, f"{carrier.name} ({hamilton_part(carrier.model or '')})",
+                     str(i + 1), what))
     else:
       rows.append((track, carrier.name, "-", carrier.model or ""))
   return rows
@@ -193,22 +195,19 @@ def write_report(path: Path, r: "RunResult", params: dict, deck: Deck) -> Path:
 
 
 def write_checklist(path: Path, r: "RunResult", params: dict, deck: Deck) -> Path:
-  from star_agent import deck as deck_module
   from star_agent.labware import unverified_labware_in
 
   liquids = params.get("liquids", {})
   lines = [f"# Pre-run checklist: {r.name}", ""]
   if not r.ok:
     lines += ["> **Simulation FAILED. Do not run this protocol on the STAR.**", ""]
-  if deck_module.IS_PLACEHOLDER:
-    lines += ["> **Warning:** the deck layout is still the PLACEHOLDER. Check every position below "
-              "against the instrument before running.", ""]
   unverified = unverified_labware_in(deck)
   if unverified:
     lines += [f"> **Warning:** custom labware not yet verified on the STAR: {', '.join(unverified)}",
               ""]
 
-  lines += ["## 1. Deck layout", "", "Load each carrier on the track shown. Labware with A1 at the "
+  lines += ["## 1. Deck layout", "", "**Print `deck_map.html` (same folder) and load the deck from "
+            "it.** Each carrier goes on the track shown (its left edge). Labware with A1 at the "
             "back left. Positions are counted from the FRONT of the carrier (1 = front-most).", "",
             "| track | carrier | position | labware |", "|---|---|---|---|"]
   lines += [f"| {t} | {c} | {p} | {l} |" for t, c, p, l in _carrier_rows(deck)]

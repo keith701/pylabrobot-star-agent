@@ -93,7 +93,7 @@ def get_labware(model: str, name: str) -> Resource:
   if factory is None:
     raise KeyError(
       f"No labware called {model!r} in star_agent/labware/ or pylabrobot.resources. "
-      "Define it (see star_agent/labware/README.md) or ask the agent to (setup-deck skill)."
+      "Define it (see star_agent/labware/README.md) or ask the agent to (add-labware skill)."
     )
   return factory(name=name)
 

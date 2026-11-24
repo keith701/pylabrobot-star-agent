@@ -32,9 +32,10 @@ from pylabrobot.resources import (
   cor_96_wellplate_360uL_Fb, hamilton_1_trough_200mL_Vb, agenbio_1_troughplate_100mL_Fl,
   Greiner_384_wellplate_28ul_Fb,
 )
-carrier = deck.get_resource("plate_carrier_1")
-carrier[0] = plate = cor_96_wellplate_360uL_Fb(name="source_plate")  # [0] = FRONT position
-deck.assign_child_resource(carrier, track=13)       # `track=` (not the deprecated `rails=`)
+# Protocols don't place carriers themselves: star_agent.deck.DeckPlan does (knowledge/deck.md).
+# Underneath it uses:
+carrier[0] = plate                                   # carrier site [0] = FRONT position
+deck.assign_child_resource(carrier, track=13)        # `track=` (not the deprecated `rails=`)
 ```
 
 - Use the **lowercase** names. `Cor_96_wellplate_360ul_Fb`, `TIP_CAR_480_A00`, `PLT_CAR_L5AC_A00`

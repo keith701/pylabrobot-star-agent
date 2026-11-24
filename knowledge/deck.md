@@ -1,23 +1,51 @@
-# Standard deck layout
+# Deck layout
 
-> **PLACEHOLDER.** This is not the real deck yet. Use the `setup-deck` skill to replace it.
-> Until then, every checklist warns the operator, and hardware runs are refused unless the
-> operator confirms they checked every position by hand.
+There is **no fixed deck**. Carriers are loaded per run: each protocol lists what it needs, the
+layout is generated automatically (`star_agent/deck.py`, `DeckPlan`), and the operator loads the
+deck from the printable deck map (`outputs/<protocol>/deck_map.html`) and the checklist.
 
-Defined in `star_agent/deck.py` (`standard_deck()`). Positions count from the **front** of the
-carrier (1 = front-most).
+## How a protocol asks for labware
 
-| Track | Carrier | Positions |
-|---|---|---|
-| 1 | `tip_carrier_1` (hamilton_tip_carrier_L5) | 1: 50 uL filter tips, 2: 300 uL filter, 3: 1000 uL filter, 4-5 free |
-| 7 | `tip_carrier_2` (hamilton_tip_carrier_L5) | all free (protocol-specific racks, e.g. 96 head) |
-| 13 | `plate_carrier_1` (hamilton_plate_carrier_L5_ac) | 5 plate positions |
-| 19 | `plate_carrier_2` (hamilton_plate_carrier_L5_ac) | 5 plate positions |
-| 25 | `trough_carrier_1` (Trough_CAR_4R200_A00) | 4 x 200 mL troughs |
-| built in | `trash` (8 channels), `trash_core96` (96 head), `waste_block` | |
+```python
+from star_agent.deck import DeckPlan
+plan = DeckPlan()
+plan.add(hamilton_96_tiprack_300uL_filter(name="tips_1"), role="tips")
+src = plan.add(cor_96_wellplate_360uL_Fb(name="source_plate"), role="source", head96=True)
+src.set_well_volumes([100] * 96)
+plan.add(cor_96_wellplate_360uL_Fb(name="assay_plate"), role="destination", head96=True)
+deck = plan.build()
+```
 
-## What the agent needs to replace it
+Roles: `tips`; `source` (plates, troughs and reservoirs liquid is taken from); `working` (filled
+and taken from during the run, e.g. a dilution plate); `destination` (final plates).
+`head96=True` on everything the 96 head touches.
 
-For each carrier on the real deck: the carrier type (Hamilton part name or catalogue number,
-e.g. PLT_CAR_L5AC_A00), the track its left edge sits on, and what normally sits in each position.
-Plus: any labware not in PyLabRobot's library (see `star_agent/labware/README.md`).
+## Layout rules (agreed with the lab, 2026-11-24)
+
+1. Left to right by role: **tips -> sources -> working plates -> destinations**.
+2. Each role gets its own carriers. Within a role, carriers appear in the order items were added,
+   one carrier type at a time.
+3. Carriers sit side by side from track 1, with no gaps.
+4. Positions on a carrier fill from the **front** (position 1 = front-most).
+5. The same protocol and parameters always give the same layout.
+6. Anything the 96 head uses must be within its reach (A1 at x <= 974 mm, roughly the left 39
+   tracks); the layout refuses otherwise.
+7. The lab buys whatever carriers are needed; there is no stock limit.
+
+## Carriers used
+
+| Labware | Carrier (Hamilton part) | PyLabRobot | Width |
+|---|---|---|---|
+| Tip racks | TIP_CAR_480_A00 (5 positions) | `hamilton_tip_carrier_L5` | 6 tracks |
+| SBS plates, plate-style reservoirs (e.g. 1-well 100 mL) | PLT_CAR_L5AC_A00 (5 positions) | `hamilton_plate_carrier_L5_ac` | 6 tracks |
+| 200 mL troughs (`hamilton_1_trough_200mL_Vb`) | Trough_CAR_4R200_A00 (4 positions) | `Trough_CAR_4R200_A00` | 2 tracks |
+| Anything else (tube racks, 60/120 mL troughs, ...) | not mapped yet: `add-labware` skill, part B | | |
+
+The deck also has built-in waste: `trash` (8 channels) and `trash_core96` (96 head).
+
+## Deck map
+
+`deck_map.html` (written with every simulation) shows each carrier as a column in track order,
+with the track its left edge goes on, the Hamilton part name, and every position colour-coded by
+role (grey tips, blue sources, amber working, green destinations) with what to load. Widths are
+not to scale; front-to-back positions are. A table on the second printed page lists the same.

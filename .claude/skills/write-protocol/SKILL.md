@@ -53,6 +53,6 @@ If you had to work out how some PyLabRobot call behaves, add the verified findin
 2. Summarise for the user: what the protocol does (numbered steps), assumptions/defaults you
    chose, simulation result and what you checked, the deck table, liquids to load, tips needed,
    any manual steps, and where the files are (`.py`, `.ipynb`, checklist).
-3. Remind them the deck is a placeholder if `IS_PLACEHOLDER` is still True.
+3. Point them to `outputs/<name>/deck_map.html` (printable deck layout for the operator).
 4. Offer: visual simulation (`--visualize`), committing the draft, and - after a real run -
    `record-lesson` / `approve-protocol`.

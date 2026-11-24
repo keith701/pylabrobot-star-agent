@@ -3,7 +3,7 @@ from pathlib import Path
 
 import nbformat
 
-from star_agent import deck as deck_module
+from star_agent.deck import DeckPlan
 from star_agent.notebook import convert
 from star_agent.runtime import _hardware_gate
 
@@ -20,15 +20,22 @@ def test_notebook_has_run_cell_and_no_main_guard(tmp_path):
   assert '__name__ == "__main__"' not in code
 
 
-def test_hardware_refused_on_placeholder_deck(monkeypatch):
-  monkeypatch.setattr(deck_module, "IS_PLACEHOLDER", True)
+def _deck():
+  from pylabrobot.resources import hamilton_96_tiprack_300uL_filter
+
+  plan = DeckPlan()
+  plan.add(hamilton_96_tiprack_300uL_filter(name="t"), role="tips")
+  return plan.build()
+
+
+def test_hardware_refused_with_unverified_labware(monkeypatch):
+  monkeypatch.setattr("star_agent.labware.unverified_labware_in", lambda deck: ["custom_plate"])
   monkeypatch.setattr("builtins.input", lambda *_: (_ for _ in ()).throw(AssertionError("asked")))
-  args = argparse.Namespace(i_have_checked_the_deck=False, accept_unverified_labware=False)
-  assert _hardware_gate(deck_module.standard_deck(), "x", args) is False
+  args = argparse.Namespace(accept_unverified_labware=False)
+  assert _hardware_gate(_deck(), "x", args) is False
 
 
 def test_hardware_needs_typed_run(monkeypatch):
-  monkeypatch.setattr(deck_module, "IS_PLACEHOLDER", False)
   monkeypatch.setattr("builtins.input", lambda *_: "yes")
-  args = argparse.Namespace(i_have_checked_the_deck=False, accept_unverified_labware=False)
-  assert _hardware_gate(deck_module.standard_deck(), "x", args) is False
+  args = argparse.Namespace(accept_unverified_labware=False)
+  assert _hardware_gate(_deck(), "x", args) is False

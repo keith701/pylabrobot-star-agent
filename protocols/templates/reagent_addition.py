@@ -42,7 +42,7 @@ from pylabrobot.resources import (  # noqa: E402
   hamilton_96_tiprack_1000uL_filter,
 )
 
-from star_agent.deck import standard_deck  # noqa: E402
+from star_agent.deck import DeckPlan  # noqa: E402
 
 TIP_RACKS = {
   50: hamilton_96_tiprack_50uL_filter,
@@ -52,26 +52,24 @@ TIP_RACKS = {
 
 
 def build_deck(params):
-  if not 1 <= params["num_plates"] <= 5:
-    raise ValueError("num_plates must be 1-5 with this deck layout")
-  deck = standard_deck(with_tips=False)
-  deck.get_resource("tip_carrier_2")[0] = TIP_RACKS[params["tip_volume"]](name="reagent_tips")
-
-  carrier = deck.get_resource("plate_carrier_1")
-  for i in range(params["num_plates"]):
-    carrier[i] = plate = cor_96_wellplate_360uL_Fb(name=f"assay_plate_{i + 1}")
-    plate.set_well_volumes([params["existing_volume_per_well"]] * 96)
-
-  if params["use_96_head"]:
-    # SBS-footprint 1-well reservoir on a plate carrier, so all 96 tips fit.
-    deck.get_resource("plate_carrier_2")[0] = trough = agenbio_1_troughplate_100mL_Fl(
-      name="reagent_trough")
-    trough = trough.get_item(0)
+  if params["num_plates"] < 1:
+    raise ValueError("num_plates must be at least 1")
+  plan = DeckPlan()
+  head96 = params["use_96_head"]
+  plan.add(TIP_RACKS[params["tip_volume"]](name="reagent_tips"), role="tips", head96=head96)
+  if head96:
+    # SBS-footprint 1-well reservoir (goes on a plate carrier), so all 96 tips fit.
+    reservoir = plan.add(agenbio_1_troughplate_100mL_Fl(name="reagent_trough"), role="source",
+                         head96=True)
+    reservoir.get_item(0).tracker.set_volume(params["reagent_trough_volume"])
   else:
-    deck.get_resource("trough_carrier_1")[0] = trough = hamilton_1_trough_200mL_Vb(
-      name="reagent_trough")
-  trough.tracker.set_volume(params["reagent_trough_volume"])
-  return deck
+    trough = plan.add(hamilton_1_trough_200mL_Vb(name="reagent_trough"), role="source")
+    trough.tracker.set_volume(params["reagent_trough_volume"])
+  for i in range(params["num_plates"]):
+    plate = plan.add(cor_96_wellplate_360uL_Fb(name=f"assay_plate_{i + 1}"), role="destination",
+                     head96=head96)
+    plate.set_well_volumes([params["existing_volume_per_well"]] * 96)
+  return plan.build()
 
 
 # %% Protocol

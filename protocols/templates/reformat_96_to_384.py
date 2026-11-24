@@ -42,7 +42,7 @@ from pylabrobot.resources import (  # noqa: E402
   hamilton_96_tiprack_300uL_filter,
 )
 
-from star_agent.deck import standard_deck  # noqa: E402
+from star_agent.deck import DeckPlan  # noqa: E402
 
 TIP_RACKS = {50: hamilton_96_tiprack_50uL_filter, 300: hamilton_96_tiprack_300uL_filter}
 
@@ -50,20 +50,17 @@ TIP_RACKS = {50: hamilton_96_tiprack_50uL_filter, 300: hamilton_96_tiprack_300uL
 def build_deck(params):
   n = params["num_source_plates"]
   if not 1 <= n <= 4:
-    raise ValueError("num_source_plates must be 1-4")
-  deck = standard_deck(with_tips=False)
-  tip_carrier = deck.get_resource("tip_carrier_2")
+    raise ValueError("num_source_plates must be 1-4 (one per 384 quadrant)")
+  plan = DeckPlan()
   for i in range(n):
-    tip_carrier[i] = TIP_RACKS[params["tip_volume"]](name=f"head96_tips_{i + 1}")
-
-  src_carrier = deck.get_resource("plate_carrier_1")
+    plan.add(TIP_RACKS[params["tip_volume"]](name=f"head96_tips_{i + 1}"), role="tips",
+             head96=True)
   for i in range(n):
-    src_carrier[i] = plate = cor_96_wellplate_360uL_Fb(name=f"source_plate_{i + 1}")
+    plate = plan.add(cor_96_wellplate_360uL_Fb(name=f"source_plate_{i + 1}"), role="source",
+                     head96=True)
     plate.set_well_volumes([params["source_volume_per_well"]] * 96)
-
-  dst_carrier = deck.get_resource("plate_carrier_2")
-  dst_carrier[0] = Greiner_384_wellplate_28ul_Fb(name="destination_384")
-  return deck
+  plan.add(Greiner_384_wellplate_28ul_Fb(name="destination_384"), role="destination", head96=True)
+  return plan.build()
 
 
 # %% Protocol

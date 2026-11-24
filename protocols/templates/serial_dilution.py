@@ -49,7 +49,8 @@ from pylabrobot.resources import (  # noqa: E402
   hamilton_96_tiprack_1000uL_filter,
 )
 
-from star_agent.deck import standard_deck  # noqa: E402
+from star_agent.deck import DeckPlan  # noqa: E402
+from star_agent.helpers import racks_needed  # noqa: E402
 
 TIP_RACKS = {
   50: hamilton_96_tiprack_50uL_filter,
@@ -59,21 +60,18 @@ TIP_RACKS = {
 
 
 def build_deck(params):
-  deck = standard_deck(with_tips=False)
-  tip_carrier = deck.get_resource("tip_carrier_2")
-  for i in range(2):
-    tip_carrier[i] = TIP_RACKS[params["tip_volume"]](name=f"dilution_tips_{i + 1}")
-
-  plate_carrier = deck.get_resource("plate_carrier_1")
-  plate_carrier[0] = plate = cor_96_wellplate_360uL_Fb(name="dilution_plate")
+  plan = DeckPlan()
+  # one column of tips for the diluent fill, one per transfer step, one to equalise
+  n_columns = 1 + (params["num_columns"] - 1) + (1 if params["equalise_last_column"] else 0)
+  for i in range(racks_needed(n_columns * 8)):
+    plan.add(TIP_RACKS[params["tip_volume"]](name=f"dilution_tips_{i + 1}"), role="tips")
+  trough = plan.add(hamilton_1_trough_200mL_Vb(name="diluent_trough"), role="source")
+  trough.tracker.set_volume(params["trough_volume"])
+  plate = plan.add(cor_96_wellplate_360uL_Fb(name="dilution_plate"), role="working")
   top = params["diluent_volume"] + params["transfer_volume"]
   for well in plate.get_items([f"{r}1" for r in "ABCDEFGH"]):
     well.tracker.set_volume(top)
-
-  trough_carrier = deck.get_resource("trough_carrier_1")
-  trough_carrier[0] = trough = hamilton_1_trough_200mL_Vb(name="diluent_trough")
-  trough.tracker.set_volume(params["trough_volume"])
-  return deck
+  return plan.build()
 
 
 # %% Protocol

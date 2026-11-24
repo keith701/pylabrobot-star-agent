@@ -62,6 +62,7 @@ class RunResult:
   warnings: List[str] = field(default_factory=list)
   report_path: Optional[Path] = None
   checklist_path: Optional[Path] = None
+  deck_map_path: Optional[Path] = None
   usage: Dict[str, float] = field(default_factory=dict)  # "labware|well" -> total uL aspirated
   before: Optional[Snapshot] = None
   after: Optional[Snapshot] = None
@@ -232,7 +233,11 @@ async def run_protocol_async(
     out = OUTPUT_DIR / name
     out.mkdir(parents=True, exist_ok=True)
     result.report_path = write_report(out / "report.md", result, params, deck)
-    # The checklist describes the deck as the operator must load it, so use a fresh build.
+    # The checklist and deck map describe the deck as the operator must load it: fresh build.
+    from star_agent.deck_map import write_deck_map
+
+    result.deck_map_path = write_deck_map(out / "deck_map.html", result, params,
+                                          build_deck(params))
     result.checklist_path = write_checklist(out / "checklist.md", result, params,
                                             build_deck(params))
   return result
@@ -244,16 +249,9 @@ def run_protocol(*args, **kwargs) -> RunResult:
 
 def _hardware_gate(deck: Deck, name: str, args) -> bool:
   """Refuse unsafe hardware runs; otherwise ask the operator to type RUN."""
-  from star_agent import deck as deck_module
   from star_agent.labware import unverified_labware_in
 
   problems = []
-  if deck_module.IS_PLACEHOLDER and not args.i_have_checked_the_deck:
-    problems.append(
-      "The standard deck in star_agent/deck.py is still the PLACEHOLDER layout. Describe the real "
-      "deck first (setup-deck skill), or pass --i-have-checked-the-deck if every position in the "
-      "checklist has been checked by hand on the instrument."
-    )
   unverified = unverified_labware_in(deck)
   if unverified and not args.accept_unverified_labware:
     problems.append(
@@ -266,7 +264,8 @@ def _hardware_gate(deck: Deck, name: str, args) -> bool:
   print(
     "\n*** REAL HARDWARE RUN ***\n"
     f"Protocol: {name}\n"
-    "Before continuing: VENUS is closed, the deck matches the checklist, all liquids are loaded,\n"
+    "Before continuing: VENUS is closed, carriers and labware are loaded exactly as on the deck\n"
+    "map (deck_map.html), all liquids are loaded,\n"
     "tip racks are full, the tip waste is empty, and the front cover is closed.\n"
   )
   return input('Type RUN to start, anything else to cancel: ').strip() == "RUN"
@@ -285,7 +284,6 @@ def run_cli(build_deck: BuildDeck, protocol: Protocol, params: dict, file: str) 
   parser.add_argument("--visualize", action="store_true",
                       help="open the deck visualiser in a browser and step through the run")
   parser.add_argument("--step-delay", type=float, default=0.4)
-  parser.add_argument("--i-have-checked-the-deck", action="store_true")
   parser.add_argument("--accept-unverified-labware", action="store_true")
   args = parser.parse_args()
 
@@ -317,7 +315,7 @@ async def run_notebook_async(build_deck: BuildDeck, protocol: Protocol, params: 
     if hardware:
       print("\nSimulation failed, so the hardware run is cancelled.")
     return sim
-  gate_args = argparse.Namespace(i_have_checked_the_deck=False, accept_unverified_labware=False)
+  gate_args = argparse.Namespace(accept_unverified_labware=False)
   if not _hardware_gate(build_deck(params), name, gate_args):
     print("Cancelled.")
     return sim
@@ -337,6 +335,7 @@ def _print_summary(r: RunResult) -> None:
   if r.report_path:
     print(f"  Report:    {r.report_path}")
     print(f"  Checklist: {r.checklist_path}")
+    print(f"  Deck map:  {r.deck_map_path}  (open in a browser, print for the operator)")
 
 
 def load_protocol_module(path: str | Path):

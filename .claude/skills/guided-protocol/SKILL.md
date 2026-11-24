@@ -58,9 +58,9 @@ browser window).
 ## 6. Hand off
 
 1. Generate the notebook: `python -m star_agent.notebook protocols/drafts/<name>.py`.
-2. Show them `outputs/<name>/checklist.md` and walk through it. If the deck is still the
-   placeholder, say clearly that the positions must be checked on the real instrument, and offer
-   the `setup-deck` skill.
+2. Show them `outputs/<name>/checklist.md` and walk through it, and point them to
+   `outputs/<name>/deck_map.html`: the printable picture of where every carrier and item goes
+   (open it in a browser; print it for the person loading the STAR).
 3. Explain how the operator runs it (see `knowledge/star_pc_setup.md`): on the STAR PC,
    `python protocols/drafts/<name>.py --hardware`, which simulates again and asks them to type RUN.
 4. Ask them to tell you how the real run went afterwards, so you can record lessons and approve

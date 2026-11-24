@@ -40,16 +40,15 @@ step, or shall I draft it from your description?"
    defaults and the templates. If a lesson conflicts with what the user asks now, point it out.
 3. Read `users/<USERNAME>/preferences.md` if it exists (`USERNAME` env var, e.g. `echo $USERNAME`).
    These are this person's own preferences; they never override safety rules or shared lessons.
-4. Skim `knowledge/hardware.md` and `knowledge/deck.md`. **If `star_agent/deck.py` still has
-   `IS_PLACEHOLDER = True`, remind the user once per session** that the deck is a placeholder and
-   offer the `setup-deck` skill.
+4. Skim `knowledge/hardware.md` and `knowledge/deck.md` (how the automatic deck layout works).
 
 ## Where things are
 
 | Path | What |
 |---|---|
 | `star_agent/config.py` | The STAR's hardware facts (8 channels, 96 head, no iSWAP, tips 50/300/1000) |
-| `star_agent/deck.py` | The standard deck (`standard_deck()`), currently a PLACEHOLDER |
+| `star_agent/deck.py` | Automatic deck layout (`DeckPlan`): protocols say what they need, it places carriers and labware |
+| `star_agent/deck_map.py` | Printable deck map for the operator (`outputs/<protocol>/deck_map.html`) |
 | `star_agent/labware/` | Custom labware not in PyLabRobot, one file per item (README, `_template.py`, `python -m star_agent.labware [search]`) |
 | `star_agent/liquids.py` | Liquid -> Hamilton liquid class (`liquid_kwargs`, `liquid_kwargs96`) |
 | `star_agent/helpers.py` | `next_tips`, `full_rack`, `column`, `tip_volume_for`, `split_volume`, `racks_needed` |
@@ -59,7 +58,7 @@ step, or shall I draft it from your description?"
 | `protocols/drafts/` | Work in progress (one file per protocol) |
 | `protocols/library/` | Approved protocols (examples to learn from; see its README) |
 | `knowledge/` | `plr_api.md` (verified API notes - read before writing code), `liquid_handling.md`, `lessons.md`, `hardware.md`, `deck.md`, `star_pc_setup.md` |
-| `outputs/<protocol>/` | `report.md` and `checklist.md` from the last simulation (not committed) |
+| `outputs/<protocol>/` | `report.md`, `checklist.md` and `deck_map.html` from the last simulation (not committed) |
 
 ## How protocols are written
 
@@ -72,13 +71,18 @@ with `# %%` cell markers (they become notebook cells). Rules:
 - Every number a user might change goes in `PARAMS` with a comment saying what it is and its unit.
   Include `"liquids"`: a plain description of what goes in each labware (it is printed on the
   checklist).
+- `build_deck` never chooses tracks or carrier positions. It lists the labware with
+  `DeckPlan.add(resource, role=..., head96=...)` and returns `plan.build()`. Roles: `tips`,
+  `source` (plates/troughs/reservoirs liquid comes from), `working` (filled and taken from during
+  the run, e.g. a dilution plate), `destination` (final plates). Set `head96=True` on everything
+  the 96 head touches. Work out tip rack counts with `racks_needed`. See `knowledge/deck.md`.
 - Starting volumes are set in `build_deck` (`set_well_volumes` / `tracker.set_volume`) so the
   simulator can catch running out of liquid or overfilling.
 - Use the mature PyLabRobot API (`pylabrobot.legacy.liquid_handling.LiquidHandler`), not the new
   `pylabrobot.hamilton.star` v1 API. Read `knowledge/plr_api.md` for verified calls and pitfalls.
 - Labware: check PyLabRobot's library first (`python -m star_agent.labware <search>`); custom
   items come from `star_agent/labware/` (`from star_agent.labware import <model>`). Never define
-  labware inside a protocol - add it to `star_agent/labware/` (setup-deck skill, Part B).
+  labware inside a protocol - add it to `star_agent/labware/` (`add-labware` skill).
 - Use the lowercase resource names (`cor_96_wellplate_360uL_Fb`, `hamilton_plate_carrier_L5_ac`);
   the old capitalised names are deprecated.
 - Docstring at the top: what it does in numbered steps, and `Status:`
@@ -88,7 +92,9 @@ with `# %%` cell markers (they become notebook cells). Rules:
 ## Simulating and reading results
 
 Run `python protocols/drafts/<name>.py` from the repo root. It prints PASSED/FAILED and writes
-`outputs/<name>/report.md` and `checklist.md`. Always read both. Then:
+`outputs/<name>/report.md`, `checklist.md` and `deck_map.html`. Always read the report and
+checklist, and mention the deck map in hand-offs (the operator prints it and loads the deck from
+it). Then:
 
 - **FAILED**: explain the error to the user in plain words (what would have happened on the
   robot), fix the cause (not the symptom - e.g. never just increase a starting volume to silence

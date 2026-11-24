@@ -8,8 +8,8 @@ An assistant, built on Claude Code, for creating and simulating **Hamilton STAR*
 - **simulate** every protocol before it goes near the robot: running out of liquid, overfilling
   wells, missing tips, out-of-range settings and unsupported liquid/tip combinations are all
   caught;
-- **hand off** a ready-to-run script, a Jupyter notebook, and a pre-run checklist for the person
-  at the STAR;
+- **hand off** a ready-to-run script, a Jupyter notebook, a printable deck map and a pre-run
+  checklist for the person at the STAR;
 - **learn** from feedback: shared lessons for the whole team (in git), personal preferences, and a
   library of approved protocols it reuses.
 
@@ -32,14 +32,14 @@ example:
   the 96 head."
 - "Simulate protocols/drafts/my_protocol.py and show me it running."
 - "That worked on the robot, but the DMSO dripped - remember to use ... next time."
-- "Let's set up our real deck layout."
+- "Add our in-house 96-well plate to the labware."
 
 ## Layout
 
 | | |
 |---|---|
 | `CLAUDE.md` | The agent's instructions |
-| `.claude/skills/` | Workflows: `guided-protocol`, `write-protocol`, `simulate-protocol`, `record-lesson`, `approve-protocol`, `setup-deck` |
+| `.claude/skills/` | Workflows: `guided-protocol`, `write-protocol`, `simulate-protocol`, `record-lesson`, `approve-protocol`, `add-labware` |
 | `knowledge/` | Hardware, deck, verified PyLabRobot API notes, liquid handling guide, **lessons**, STAR PC setup |
 | `star_agent/` | Python helpers: deck, liquid classes, simulation runner, reports, notebooks |
 | `star_agent/labware/` | Custom labware, one file per item - see its README to find or add labware |
@@ -65,10 +65,11 @@ python -m star_agent.notebook protocols/templates/serial_dilution.py   # regener
 
 On the STAR PC only (see `knowledge/star_pc_setup.md`):
 `python <protocol>.py --hardware`. It simulates first, refuses if anything is wrong (failed
-simulation, placeholder deck, unverified labware), then asks you to type RUN.
+simulation, unverified labware), then asks you to type RUN.
 
 ## Status
 
-- The deck layout in `star_agent/deck.py` is a **placeholder** until the real one is described
-  (ask the agent: "set up our deck").
+- There is no fixed deck: each protocol lists what it needs and the layout is generated
+  automatically (tips on the left, then sources, then final plates). The operator loads the deck
+  from the printable `outputs/<protocol>/deck_map.html`.
 - PyLabRobot is pinned to 1.0.0b1 (commit 705a812) and uses the mature `LiquidHandler` API.

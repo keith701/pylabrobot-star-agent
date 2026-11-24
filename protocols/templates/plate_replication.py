@@ -42,7 +42,7 @@ from pylabrobot.resources import (  # noqa: E402
   hamilton_96_tiprack_1000uL_filter,
 )
 
-from star_agent.deck import standard_deck  # noqa: E402
+from star_agent.deck import DeckPlan  # noqa: E402
 
 TIP_RACKS = {
   50: hamilton_96_tiprack_50uL_filter,
@@ -52,22 +52,19 @@ TIP_RACKS = {
 
 
 def build_deck(params):
-  if not 1 <= params["num_copies"] <= 4:
-    raise ValueError("num_copies must be 1-4 with this deck layout")
-  deck = standard_deck(with_tips=False)
-  racks_needed = params["num_copies"] if params["fresh_tips_per_plate"] else 1
-  tip_carrier = deck.get_resource("tip_carrier_2")
-  for i in range(racks_needed):
-    tip_carrier[i] = TIP_RACKS[params["tip_volume"]](name=f"head96_tips_{i + 1}")
-
-  src_carrier = deck.get_resource("plate_carrier_1")
-  src_carrier[0] = source = cor_96_wellplate_360uL_Fb(name="source_plate")
+  if params["num_copies"] < 1:
+    raise ValueError("num_copies must be at least 1")
+  plan = DeckPlan()
+  racks = params["num_copies"] if params["fresh_tips_per_plate"] else 1
+  for i in range(racks):
+    plan.add(TIP_RACKS[params["tip_volume"]](name=f"head96_tips_{i + 1}"), role="tips",
+             head96=True)
+  source = plan.add(cor_96_wellplate_360uL_Fb(name="source_plate"), role="source", head96=True)
   source.set_well_volumes([params["source_volume_per_well"]] * 96)
-
-  dst_carrier = deck.get_resource("plate_carrier_2")
   for i in range(params["num_copies"]):
-    dst_carrier[i] = cor_96_wellplate_360uL_Fb(name=f"copy_plate_{i + 1}")
-  return deck
+    plan.add(cor_96_wellplate_360uL_Fb(name=f"copy_plate_{i + 1}"), role="destination",
+             head96=True)
+  return plan.build()
 
 
 # %% Protocol

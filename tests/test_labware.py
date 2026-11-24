@@ -5,7 +5,7 @@ import pytest
 from pylabrobot.resources import cor_96_wellplate_360uL_Fb, hamilton_96_tiprack_300uL_filter
 
 import star_agent.labware as labware
-from star_agent.deck import standard_deck
+from star_agent.deck import DeckPlan
 from star_agent.labware import CUSTOM_LABWARE, LabwareEntry, register
 from star_agent.labware._template import LABWARE as TEMPLATE
 from star_agent.runtime import run_protocol
@@ -29,12 +29,12 @@ def test_labware_works_in_simulation(entry):
   """Fill the first well-like container, and move liquid out of and back into it."""
 
   def build_deck(params):
-    deck = standard_deck(with_tips=False)
-    deck.get_resource("tip_carrier_2")[0] = hamilton_96_tiprack_300uL_filter(name="t")
-    deck.get_resource("plate_carrier_1")[0] = item = entry.factory(name="item")
+    plan = DeckPlan()
+    plan.add(hamilton_96_tiprack_300uL_filter(name="t"), role="tips")
+    item = plan.add(entry.factory(name="item"), role="source")
     first = item.get_all_items()[0] if hasattr(item, "get_all_items") else item
     first.tracker.set_volume(min(100, first.max_volume))
-    return deck
+    return plan.build()
 
   async def protocol(lh, params):
     item = lh.deck.get_resource("item")

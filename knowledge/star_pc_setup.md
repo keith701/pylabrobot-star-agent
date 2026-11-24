@@ -39,11 +39,12 @@ is just `git pull` and `python protocols/.../<name>.py --hardware`.
 ## Every run
 
 1. `git pull` to get the approved protocol.
-2. Work through `outputs/<protocol>/checklist.md` (re-create it with a simulation run:
+2. Print `outputs/<protocol>/deck_map.html`, load the carriers and labware exactly as shown, and
+   work through `outputs/<protocol>/checklist.md` (re-create both with a simulation run:
    `python protocols/library/<name>/protocol.py`).
 3. Close VENUS.
 4. `python protocols/library/<name>/protocol.py --hardware`. It simulates again, refuses if the
-   simulation fails, the deck is still the placeholder, or custom labware is unverified, then asks
+   simulation fails or custom labware is unverified, then asks
    you to type `RUN`.
 5. Tell the agent how it went (it records lessons and can mark the protocol hardware-verified).
 
