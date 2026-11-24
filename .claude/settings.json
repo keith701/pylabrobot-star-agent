@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python protocols/*)",
+      "Bash(python -m star_agent.notebook *)",
+      "Bash(python -m star_agent.liquids)",
+      "Bash(python -m pytest*)",
+      "Bash(git pull --ff-only*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Bash(*--hardware*)",
+      "Bash(*check_connection*)",
+      "Bash(*STARBackend()*)",
+      "PowerShell(*--hardware*)",
+      "PowerShell(*check_connection*)",
+      "PowerShell(*STARBackend()*)"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+outputs/
+.ipynb_checkpoints/
+users/*
+!users/README.md
+.claude/settings.local.json

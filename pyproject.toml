@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "star-agent"
+version = "0.1.0"
+description = "Helpers for writing, simulating and handing off Hamilton STAR protocols with PyLabRobot"
+requires-python = ">=3.10"
+dependencies = [
+  # Pinned to the exact commit used on both the dev PC and the STAR PC.
+  "PyLabRobot[usb] @ git+https://github.com/PyLabRobot/pylabrobot.git@705a81251e6e1489fa1b226592151f3feaf47a3c",
+  "nbformat>=5.9",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+notebook = ["jupyterlab"]
+
+[tool.setuptools]
+packages = ["star_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

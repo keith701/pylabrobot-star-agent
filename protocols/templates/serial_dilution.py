@@ -1,0 +1,126 @@
+"""Serial dilution across a 96-well plate with the 8 channels.
+
+Template protocol. Copy it to protocols/drafts/ and change PARAMS rather than editing it here.
+
+What it does
+  1. Fills columns 2..N of the plate with diluent from a trough (one set of tips).
+  2. Column 1 already holds the top concentration (loaded by the operator).
+  3. Transfers `transfer_volume` from column 1 -> 2 -> ... -> N, mixing after each dispense,
+     with fresh tips for every transfer step (no carry-over). The diluent fill in step 1 reuses
+     one set of tips because they only touch clean diluent and dispense from above into empty
+     wells - confirm this is acceptable with the user.
+  4. Optionally removes `transfer_volume` from the last column so every well ends at the same
+     volume.
+
+Dilution factor per step = (transfer_volume + diluent_volume) / transfer_volume.
+
+Status: template (simulation-verified by tests/test_templates.py)
+"""
+
+# %% [markdown]
+# # Serial dilution
+# Change the numbers in **Parameters**, then run the last cell. Nothing touches the robot unless
+# you deliberately switch on hardware mode.
+
+# %% Parameters
+PARAMS = {
+  "num_columns": 12,  # columns in the series, including column 1 (top concentration)
+  "transfer_volume": 50.0,  # uL moved from each column to the next
+  "diluent_volume": 100.0,  # uL of diluent pre-filled in columns 2..N
+  "mix_cycles": 3,
+  "mix_volume": 100.0,  # uL per mix stroke (keep below the tip size)
+  "equalise_last_column": True,  # remove transfer_volume from the last column at the end
+  "liquid": "DMSO",  # liquid class used for every step (ask the user)
+  "dispense_mode": "surface_empty",  # dispense into liquid so mixing starts at the surface
+  "tip_volume": 300,  # 50, 300 or 1000
+  "trough_volume": 150_000.0,  # uL of diluent loaded in the trough
+  "liquids": {  # shown on the operator checklist
+    "dilution_plate": "column 1: compound at top concentration",
+    "diluent_trough": "diluent (e.g. DMSO)",
+  },
+}
+
+# %% Deck
+from pylabrobot.resources import (  # noqa: E402
+  cor_96_wellplate_360uL_Fb,
+  hamilton_1_trough_200mL_Vb,
+  hamilton_96_tiprack_50uL_filter,
+  hamilton_96_tiprack_300uL_filter,
+  hamilton_96_tiprack_1000uL_filter,
+)
+
+from star_agent.deck import standard_deck  # noqa: E402
+
+TIP_RACKS = {
+  50: hamilton_96_tiprack_50uL_filter,
+  300: hamilton_96_tiprack_300uL_filter,
+  1000: hamilton_96_tiprack_1000uL_filter,
+}
+
+
+def build_deck(params):
+  deck = standard_deck(with_tips=False)
+  tip_carrier = deck.get_resource("tip_carrier_2")
+  for i in range(2):
+    tip_carrier[i] = TIP_RACKS[params["tip_volume"]](name=f"dilution_tips_{i + 1}")
+
+  plate_carrier = deck.get_resource("plate_carrier_1")
+  plate_carrier[0] = plate = cor_96_wellplate_360uL_Fb(name="dilution_plate")
+  top = params["diluent_volume"] + params["transfer_volume"]
+  for well in plate.get_items([f"{r}1" for r in "ABCDEFGH"]):
+    well.tracker.set_volume(top)
+
+  trough_carrier = deck.get_resource("trough_carrier_1")
+  trough_carrier[0] = trough = hamilton_1_trough_200mL_Vb(name="diluent_trough")
+  trough.tracker.set_volume(params["trough_volume"])
+  return deck
+
+
+# %% Protocol
+from pylabrobot.lib.liquid_handling.mix import Mix  # noqa: E402
+
+from star_agent.helpers import column, next_tips  # noqa: E402
+from star_agent.liquids import liquid_kwargs  # noqa: E402
+
+CHANNELS = list(range(8))
+
+
+async def protocol(lh, params):
+  plate = lh.deck.get_resource("dilution_plate")
+  trough = lh.deck.get_resource("diluent_trough")
+  tips = [lh.deck.get_resource(f"dilution_tips_{i + 1}") for i in range(2)]
+  n = params["num_columns"]
+  v_t, v_d = params["transfer_volume"], params["diluent_volume"]
+  liquid, mode = params["liquid"], params["dispense_mode"]
+
+  # 1. Diluent into columns 2..N (same tips throughout: diluent only).
+  await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
+  kw = liquid_kwargs(lh, liquid, CHANNELS, mode="jet_empty")
+  for col in range(2, n + 1):
+    await lh.aspirate([trough] * 8, vols=[v_d] * 8, use_channels=CHANNELS, **kw)
+    await lh.dispense(column(plate, col), vols=[v_d] * 8, use_channels=CHANNELS, **kw)
+  await lh.discard_tips()
+
+  # 2. Transfer down the series, mixing after each dispense, fresh tips per step.
+  mix = Mix(volume=params["mix_volume"], repetitions=params["mix_cycles"], flow_rate=100)
+  for col in range(1, n):
+    await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
+    kw = liquid_kwargs(lh, liquid, CHANNELS, mode=mode)
+    await lh.aspirate(column(plate, col), vols=[v_t] * 8, use_channels=CHANNELS, **kw)
+    await lh.dispense(column(plate, col + 1), vols=[v_t] * 8, use_channels=CHANNELS,
+                      mix=[mix] * 8, **kw)
+    await lh.discard_tips()
+
+  # 3. Equalise the last column.
+  if params["equalise_last_column"]:
+    await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
+    kw = liquid_kwargs(lh, liquid, CHANNELS, mode=mode)
+    await lh.aspirate(column(plate, n), vols=[v_t] * 8, use_channels=CHANNELS, **kw)
+    await lh.discard_tips()  # liquid goes to waste with the tips
+
+
+# %% Run
+if __name__ == "__main__":
+  from star_agent.runtime import run_cli
+
+  run_cli(build_deck, protocol, PARAMS, __file__)
