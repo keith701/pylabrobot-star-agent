@@ -4,6 +4,7 @@
       "Bash(python protocols/*)",
       "Bash(python -m star_agent.notebook *)",
       "Bash(python -m star_agent.liquids)",
+      "Bash(python -m star_agent.labware*)",
       "Bash(python -m pytest*)",
       "Bash(git pull --ff-only*)",
       "Bash(git status*)",

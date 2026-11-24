@@ -8,7 +8,7 @@ For the agent, and for explaining choices to scientists in plain language.
   decides speeds, air gaps and volume corrections.
 - **Volumes** per well, and how much is loaded at the start.
 - **Which labware** (exact plate/reservoir), and is it already defined (PyLabRobot or
-  `star_agent/labware.py`)?
+  `star_agent/labware/`)?
 - **Can tips be reused?** Only when they touch the same liquid and never touch another sample.
 - **Mixing** after dispense? How many cycles, what volume?
 

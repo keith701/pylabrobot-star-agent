@@ -41,11 +41,19 @@ example:
 | `CLAUDE.md` | The agent's instructions |
 | `.claude/skills/` | Workflows: `guided-protocol`, `write-protocol`, `simulate-protocol`, `record-lesson`, `approve-protocol`, `setup-deck` |
 | `knowledge/` | Hardware, deck, verified PyLabRobot API notes, liquid handling guide, **lessons**, STAR PC setup |
-| `star_agent/` | Python helpers: deck, labware, liquid classes, simulation runner, reports, notebooks |
+| `star_agent/` | Python helpers: deck, liquid classes, simulation runner, reports, notebooks |
+| `star_agent/labware/` | Custom labware, one file per item - see its README to find or add labware |
 | `protocols/templates/` | Serial dilution, plate replication, 96->384 reformat, reagent addition, normalisation |
 | `protocols/drafts/`, `protocols/library/` | Work in progress; approved protocols |
 | `outputs/` | Reports and checklists from the latest simulations (not committed) |
 | `users/` | Personal preferences (not committed) |
+
+## Writing your own protocols
+
+Copy a template from `protocols/templates/` into `protocols/drafts/`, change `PARAMS`, and run it.
+To find labware: `python -m star_agent.labware <search>` (our custom items and PyLabRobot's
+library). Custom items are imported with `from star_agent.labware import <name>`; to add one, see
+`star_agent/labware/README.md` or ask the agent.
 
 ## Running a protocol yourself
 

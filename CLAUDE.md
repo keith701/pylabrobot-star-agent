@@ -50,7 +50,7 @@ step, or shall I draft it from your description?"
 |---|---|
 | `star_agent/config.py` | The STAR's hardware facts (8 channels, 96 head, no iSWAP, tips 50/300/1000) |
 | `star_agent/deck.py` | The standard deck (`standard_deck()`), currently a PLACEHOLDER |
-| `star_agent/labware.py` | Custom labware not in PyLabRobot |
+| `star_agent/labware/` | Custom labware not in PyLabRobot, one file per item (README, `_template.py`, `python -m star_agent.labware [search]`) |
 | `star_agent/liquids.py` | Liquid -> Hamilton liquid class (`liquid_kwargs`, `liquid_kwargs96`) |
 | `star_agent/helpers.py` | `next_tips`, `full_rack`, `column`, `tip_volume_for`, `split_volume`, `racks_needed` |
 | `star_agent/runtime.py` | Simulation/hardware runner, report + checklist (`run_cli`) |
@@ -76,6 +76,9 @@ with `# %%` cell markers (they become notebook cells). Rules:
   simulator can catch running out of liquid or overfilling.
 - Use the mature PyLabRobot API (`pylabrobot.legacy.liquid_handling.LiquidHandler`), not the new
   `pylabrobot.hamilton.star` v1 API. Read `knowledge/plr_api.md` for verified calls and pitfalls.
+- Labware: check PyLabRobot's library first (`python -m star_agent.labware <search>`); custom
+  items come from `star_agent/labware/` (`from star_agent.labware import <model>`). Never define
+  labware inside a protocol - add it to `star_agent/labware/` (setup-deck skill, Part B).
 - Use the lowercase resource names (`cor_96_wellplate_360uL_Fb`, `hamilton_plate_carrier_L5_ac`);
   the old capitalised names are deprecated.
 - Docstring at the top: what it does in numbered steps, and `Status:`

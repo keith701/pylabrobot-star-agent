@@ -20,4 +20,4 @@ carrier (1 = front-most).
 
 For each carrier on the real deck: the carrier type (Hamilton part name or catalogue number,
 e.g. PLT_CAR_L5AC_A00), the track its left edge sits on, and what normally sits in each position.
-Plus: any labware not in PyLabRobot's library (see `star_agent/labware.py`).
+Plus: any labware not in PyLabRobot's library (see `star_agent/labware/README.md`).

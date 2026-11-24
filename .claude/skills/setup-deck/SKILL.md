@@ -28,16 +28,27 @@ description: Replace the placeholder STAR deck layout with the real one, and def
 
 ## Part B: custom labware
 
-For each item, ask for (and say where each number comes from: datasheet, callipers, VENUS
-.rck/.ctr file):
-- Footprint: size x/y/z in mm.
-- Grid: rows x columns, A1 position offset from the front-left corner (dx, dy), well spacing
-  (item_dx, item_dy), well bottom height above the base (dz).
-- Wells: shape (round/square), top size, depth, bottom type (flat/U/V), max volume.
-- For tubes/troughs: inner dimensions and max volume.
+Read `star_agent/labware/README.md` first. First check the item isn't already in PyLabRobot:
+`python -m star_agent.labware <search term>` (also try the maker and well count).
 
-Write a factory function in `star_agent/labware.py` (see the commented template there) and
-register it in `CUSTOM_LABWARE` with `verified=False` and the `source`. Check it builds and
-works: simulate a short transfer into it. Tell the user it stays "unverified" (the checklist warns,
-hardware runs need `--accept-unverified-labware`) until someone checks it on the real STAR (e.g.
-a slow, careful test with teaching or a dry run); then set `verified=True` and record a lesson.
+For each new item, ask for (and record where each number comes from: datasheet link, VENUS
+labware file, or callipers - who and when):
+- Product name / catalogue number.
+- Footprint: size x/y/z in mm.
+- Grid: columns x rows; centre of A1 from the plate's left edge and from its back (row A) edge;
+  centre-to-centre pitch.
+- Wells: round or square, inside size at the top, well height, height of the well underside above
+  the plate base, floor thickness, bottom type (flat/U/V), max volume.
+- For tube racks, troughs and other shapes: inner dimensions and max volume; base the definition
+  on the closest item in `pylabrobot.resources`.
+
+If the user doesn't know a z value, compare with the most similar PyLabRobot plate and say which
+values you borrowed - z errors are the dangerous ones (tips crashing or aspirating air).
+
+Copy `star_agent/labware/_template.py` to `star_agent/labware/<model>.py` (function, file and
+`model=` share the name), using `make_plate` for plates. Keep `verified=False`. Then:
+- `python -m star_agent.labware` - it must be listed.
+- `python -m pytest -q` - every labware file is built and used in a simulated transfer.
+Tell the user it stays "unverified" (the checklist warns; hardware runs need
+`--accept-unverified-labware`) until someone checks it carefully on the real STAR; then set
+`verified=True` and record a lesson saying who checked it and how. Offer to commit.
