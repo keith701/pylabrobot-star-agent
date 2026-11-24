@@ -74,6 +74,9 @@ def _load_all() -> None:
     if not isinstance(entry, LabwareEntry):
       raise TypeError(f"star_agent/labware/{info.name}.py must define LABWARE = LabwareEntry(...)")
     register(entry)
+    # Importing the submodule set `star_agent.labware.<model>` to the module (file and function
+    # share a name), which would hide __getattr__ below. Point the name at the factory instead.
+    setattr(sys.modules[__name__], entry.model, entry.factory)
 
 
 def __getattr__(attr: str):
