@@ -35,3 +35,15 @@ Format:
   glycerol, etc.
 - Applies to: all protocols.
 - From: agent setup, 2026-11-24, PyLabRobot source.
+
+## L003 - Serial dilutions: option to reuse tips down the series
+- Rule: every serial dilution protocol has a `fresh_tips_per_transfer` parameter, default
+  False: one set of tips does all the transfers down the series (and the last-column
+  equalisation); True gives a new set of tips for every transfer step. Mention the choice
+  to the user, and suggest True when the assay is sensitive to small concentration errors
+  at the low end.
+- Why: each tip only moves from higher to lower concentration within its own row, so reusing
+  it is standard practice and saves tips (a 12-point series on 8 channels: 16 tips instead
+  of 104). A fresh set per step was wasteful by default.
+- Applies to: all serial dilution protocols on the 8 channels.
+- From: Keith Woodley, 2026-11-25, user feedback.

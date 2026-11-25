@@ -5,12 +5,15 @@ Template protocol. Copy it to protocols/drafts/ and change PARAMS rather than ed
 What it does
   1. Fills columns 2..N of the plate with diluent from a trough (one set of tips).
   2. Column 1 already holds the top concentration (loaded by the operator).
-  3. Transfers `transfer_volume` from column 1 -> 2 -> ... -> N, mixing after each dispense,
-     with fresh tips for every transfer step (no carry-over). The diluent fill in step 1 reuses
-     one set of tips because they only touch clean diluent and dispense from above into empty
-     wells - confirm this is acceptable with the user.
+  3. Transfers `transfer_volume` from column 1 -> 2 -> ... -> N, mixing after each dispense.
+     By default one set of tips does the whole series (lesson L003): each row's tip only moves
+     from higher to lower concentration. `fresh_tips_per_transfer: True` uses a new set of tips
+     for every step instead - suggest it when the assay is sensitive to small concentration
+     errors at the low end. The diluent fill in step 1 reuses one set of tips because they only
+     touch clean diluent and dispense from above into empty wells - confirm this is acceptable
+     with the user.
   4. Optionally removes `transfer_volume` from the last column so every well ends at the same
-     volume.
+     volume (with the series tips, or a fresh set if `fresh_tips_per_transfer`).
 
 Dilution factor per step = (transfer_volume + diluent_volume) / transfer_volume.
 
@@ -30,6 +33,7 @@ PARAMS = {
   "mix_cycles": 3,
   "mix_volume": 100.0,  # uL per mix stroke (keep below the tip size)
   "equalise_last_column": True,  # remove transfer_volume from the last column at the end
+  "fresh_tips_per_transfer": False,  # False: one set of tips for the whole series (high -> low)
   "liquid": "DMSO",  # liquid class used for every step (ask the user)
   "dispense_mode": "surface_empty",  # dispense into liquid so mixing starts at the surface
   "tip_volume": 300,  # 50, 300 or 1000
@@ -59,11 +63,17 @@ TIP_RACKS = {
 }
 
 
+def tip_columns(params):
+  """Columns of 8 tips the run uses: one for the diluent fill, then either one for the whole
+  series (including equalising) or one per transfer step plus one to equalise."""
+  if params["fresh_tips_per_transfer"]:
+    return 1 + (params["num_columns"] - 1) + (1 if params["equalise_last_column"] else 0)
+  return 2
+
+
 def build_deck(params):
   plan = DeckPlan()
-  # one column of tips for the diluent fill, one per transfer step, one to equalise
-  n_columns = 1 + (params["num_columns"] - 1) + (1 if params["equalise_last_column"] else 0)
-  for i in range(racks_needed(n_columns * 8)):
+  for i in range(racks_needed(tip_columns(params) * 8)):
     plan.add(TIP_RACKS[params["tip_volume"]](name=f"dilution_tips_{i + 1}"), role="tips")
   trough = plan.add(hamilton_1_trough_200mL_Vb(name="diluent_trough"), role="source")
   trough.tracker.set_volume(params["trough_volume"])
@@ -86,7 +96,8 @@ CHANNELS = list(range(8))
 async def protocol(lh, params):
   plate = lh.deck.get_resource("dilution_plate")
   trough = lh.deck.get_resource("diluent_trough")
-  tips = [lh.deck.get_resource(f"dilution_tips_{i + 1}") for i in range(2)]
+  tips = [lh.deck.get_resource(f"dilution_tips_{i + 1}")
+          for i in range(racks_needed(tip_columns(params) * 8))]
   n = params["num_columns"]
   v_t, v_d = params["transfer_volume"], params["diluent_volume"]
   liquid, mode = params["liquid"], params["dispense_mode"]
@@ -99,22 +110,30 @@ async def protocol(lh, params):
     await lh.dispense(column(plate, col), vols=[v_d] * 8, use_channels=CHANNELS, **kw)
   await lh.discard_tips()
 
-  # 2. Transfer down the series, mixing after each dispense, fresh tips per step.
+  # 2. Transfer down the series, mixing after each dispense. One set of tips for the whole
+  #    series (L003) unless fresh_tips_per_transfer.
+  fresh = params["fresh_tips_per_transfer"]
   mix = Mix(volume=params["mix_volume"], repetitions=params["mix_cycles"], flow_rate=100)
+  await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
   for col in range(1, n):
-    await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
+    if fresh and col > 1:
+      await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
     kw = liquid_kwargs(lh, liquid, CHANNELS, mode=mode)
     await lh.aspirate(column(plate, col), vols=[v_t] * 8, use_channels=CHANNELS, **kw)
     await lh.dispense(column(plate, col + 1), vols=[v_t] * 8, use_channels=CHANNELS,
                       mix=[mix] * 8, **kw)
-    await lh.discard_tips()
+    if fresh:
+      await lh.discard_tips()
 
   # 3. Equalise the last column.
   if params["equalise_last_column"]:
-    await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
+    if fresh:
+      await lh.pick_up_tips(next_tips(tips), use_channels=CHANNELS)
     kw = liquid_kwargs(lh, liquid, CHANNELS, mode=mode)
     await lh.aspirate(column(plate, n), vols=[v_t] * 8, use_channels=CHANNELS, **kw)
     await lh.discard_tips()  # liquid goes to waste with the tips
+  elif not fresh:
+    await lh.discard_tips()
 
 
 # %% Run
