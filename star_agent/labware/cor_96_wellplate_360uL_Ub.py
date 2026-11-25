@@ -1,9 +1,8 @@
-"""Corning 3799 - 96-well clear round (U) bottom, TC-treated polystyrene microplate with lid.
+"""Corning 3788 - 96-well clear round (U) bottom polystyrene assay plate, 360 uL.
 
 UNVERIFIED on the STAR. Dimensions come from the lab's Opentrons labware definition
-`corning_round_assay_96.json` (Z:\\Lab Resources\\Opentrons Protocols\\corning_round_assay_96\\),
-which is written for Corning **3788** (the untreated round-bottom assay plate). 3799 is assumed
-to be the same moulding - check before trusting it.
+`corning_round_assay_96.json` (Z:\\Lab Resources\\Opentrons Protocols\\corning_round_assay_96\\,
+brandId 3788).
 
 Converting the Opentrons numbers (well centres measured from the plate's front-left corner; `z` =
 inside floor of the well above the plate base; `depth` = inside depth from the floor to the top):
@@ -26,10 +25,10 @@ _INSIDE_FLOOR_Z = 2.9  # mm, Opentrons "z"
 _PLATE_Z = 14.2  # mm, Opentrons "zDimension"
 
 
-def cor_96_wellplate_330uL_Ub(name: str) -> Plate:
+def cor_96_wellplate_360uL_Ub(name: str) -> Plate:
   return make_plate(
     name,
-    model=cor_96_wellplate_330uL_Ub.__name__,
+    model=cor_96_wellplate_360uL_Ub.__name__,
     # footprint (mm) - Opentrons definition
     size_x=127.8,
     size_y=85.5,
@@ -47,21 +46,19 @@ def cor_96_wellplate_330uL_Ub(name: str) -> Plate:
     well_base_z=_INSIDE_FLOOR_Z - _FLOOR,
     well_depth=_PLATE_Z - (_INSIDE_FLOOR_Z - _FLOOR),
     bottom_thickness=_FLOOR,
-    bottom_type=WellBottomType.U,  # Opentrons wellBottomShape "u"; Corning: round bottom
-    # Corning lists 330 uL for 3799; the Opentrons file (3788) says 360. Use the lower figure.
-    max_volume=330,
+    bottom_type=WellBottomType.U,  # Opentrons wellBottomShape "u"
+    max_volume=360,  # Opentrons totalLiquidVolume
     round_wells=True,
   )
 
 
 LABWARE = LabwareEntry(
-  factory=cor_96_wellplate_330uL_Ub,
-  description="Corning 3799 96-well clear round-bottom TC-treated plate, 330 uL",
+  factory=cor_96_wellplate_360uL_Ub,
+  description="Corning 3788 96-well clear round-bottom polystyrene assay plate, 360 uL",
   source=(
-    "Lab Opentrons definition corning_round_assay_96.json (Corning 3788, assumed same moulding "
-    "as 3799), converted 2026-11-25; floor thickness 1.55 mm borrowed from PyLabRobot "
-    "celltreat_96_wellplate_350uL_Ub (inside floor height kept at 2.9 mm); 330 uL from the "
-    "Corning 3799 catalogue page."
+    "Lab Opentrons definition corning_round_assay_96.json (brandId 3788), converted 2026-11-25; "
+    "floor thickness 1.55 mm borrowed from PyLabRobot celltreat_96_wellplate_350uL_Ub (inside "
+    "floor height kept at 2.9 mm from the Opentrons file)."
   ),
   verified=False,
 )

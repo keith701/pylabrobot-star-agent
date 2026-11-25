@@ -39,7 +39,7 @@ PARAMS = {
   "tip_volume": 300,  # uL, filter tips
   "trough_volume": 20_000.0,  # uL of DMSO loaded in the trough
   "liquids": {  # shown on the operator checklist
-    "dilution_plate": "Corning 3799: column 1, rows A-H: 5 uL of 20 mM compound stock in DMSO; "
+    "dilution_plate": "Corning 3788: column 1, rows A-H: 5 uL of 20 mM compound stock in DMSO; "
                       "columns 2-12 empty",
     "diluent_trough": "DMSO, 20 mL",
   },
@@ -50,7 +50,7 @@ from pylabrobot.resources import hamilton_1_trough_200mL_Vb, hamilton_96_tiprack
 
 from star_agent.deck import DeckPlan  # noqa: E402
 from star_agent.helpers import racks_needed  # noqa: E402
-from star_agent.labware import cor_96_wellplate_330uL_Ub  # noqa: E402
+from star_agent.labware import cor_96_wellplate_360uL_Ub  # noqa: E402
 
 ROWS = "ABCDEFGH"
 
@@ -86,7 +86,7 @@ def build_deck(params):
     deck_plan.add(hamilton_96_tiprack_300uL_filter(name=f"dilution_tips_{i + 1}"), role="tips")
   trough = deck_plan.add(hamilton_1_trough_200mL_Vb(name="diluent_trough"), role="source")
   trough.tracker.set_volume(params["trough_volume"])
-  plate = deck_plan.add(cor_96_wellplate_330uL_Ub(name="dilution_plate"), role="working")
+  plate = deck_plan.add(cor_96_wellplate_360uL_Ub(name="dilution_plate"), role="working")
   for well in plate.get_items([f"{r}1" for r in ROWS]):
     well.tracker.set_volume(params["stock_volume"])
   return deck_plan.build()
