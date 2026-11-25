@@ -107,6 +107,36 @@ def hardware_backend():
   return STARBackend()
 
 
+async def _wait_for_browser(vis, timeout: float = 60.0) -> None:
+  """Start the run only once the browser page has connected (it can take a while to open), so
+  the first steps aren't missed."""
+  url = f"http://127.0.0.1:{vis.fs_port}"
+  print(f"Visualiser: waiting for the browser to connect ({url}) ...", flush=True)
+  waited = 0.0
+  while not vis.has_connection() and waited < timeout:
+    await asyncio.sleep(0.5)
+    waited += 0.5
+  if vis.has_connection():
+    print("Visualiser: connected. If the deck area looks empty, click the Home button "
+          "(left toolbar) to re-centre the view.", flush=True)
+    await asyncio.sleep(1)  # let the page draw the deck before the first step
+  else:
+    print(f"Visualiser: no browser connected after {timeout:.0f} s - running anyway. "
+          f"Open {url} to watch.", flush=True)
+
+
+async def _hold_visualizer(vis) -> None:
+  """Keep the visualiser running after the last step so the final deck can be inspected.
+  Closing the visualiser stops its server, and the page would stop updating."""
+  if not sys.stdin or not sys.stdin.isatty():
+    return
+  loop = asyncio.get_running_loop()
+  with contextlib.suppress(EOFError, KeyboardInterrupt):
+    await loop.run_in_executor(
+      None, input,
+      "Visualiser: run finished. Press Enter to close the visualiser and write the report... ")
+
+
 def _slow_down(lh: LiquidHandler, delay: float) -> None:
   for name in _STEP_METHODS:
     original = getattr(lh, name, None)
@@ -207,9 +237,11 @@ async def run_protocol_async(
         vis = Visualizer(resource=lh)
         await vis.setup()
         _slow_down(lh, step_delay)
-        await asyncio.sleep(2)  # let the browser connect
+        await _wait_for_browser(vis)
       await protocol(lh, params)
       result.ok = True
+      if vis is not None:
+        await _hold_visualizer(vis)
     except Exception as e:  # report every failure in plain terms
       result.error = f"{type(e).__name__}: {e}"
       result.error_detail = traceback.format_exc()
