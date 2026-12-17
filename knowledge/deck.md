@@ -20,6 +20,10 @@ Roles: `tips`; `source` (plates, troughs and reservoirs liquid is taken from); `
 and taken from during the run, e.g. a dilution plate); `destination` (final plates).
 `head96=True` on everything the 96 head touches.
 
+To pin labware at particular positions on separate carriers, pass a shared `carrier_group` and a
+1-based `position` to each `add` call. Each distinct group makes one carrier; unlisted positions
+remain empty. For example, position 1 is the front and position 5 is the back on an L5 carrier.
+
 ## Layout rules (agreed with the lab, 2026-11-24)
 
 1. Left to right by role: **tips -> sources -> working plates -> destinations**.
