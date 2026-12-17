@@ -1,5 +1,23 @@
 # Setting up the STAR PC to run hand-off protocols
 
+> **Current state (2026-12-17): the STAR PC has PyLabRobot 0.2.2, not the 1.0.0b1 that the steps
+> below install.** `star_agent` and the normal protocol files do not run on 0.2.2. Until that PC is
+> upgraded, hand over a standalone file written for 0.2.2, for example
+> `protocols/drafts/water_4_plate_column_fill_20261216_standalone.py` (simulated on 0.2.2, not yet
+> run on the STAR). Before upgrading, check that nothing else on that PC needs 0.2.2.
+>
+> What differs in 0.2.2, as found converting that file:
+>
+> | 1.0.0b1 | 0.2.2 |
+> |---|---|
+> | `pylabrobot.legacy.liquid_handling` | `pylabrobot.liquid_handling` |
+> | `pylabrobot.hamilton.star.liquid_classes.mapping` | `pylabrobot.liquid_handling.liquid_classes.hamilton.star` |
+> | `hamilton_plate_carrier_L5_ac`, `hamilton_tip_carrier_L5` | `PLT_CAR_L5AC_A00`, `TIP_CAR_480_A00` |
+> | `deck.assign_child_resource(carrier, track=7)` | `deck.assign_child_resource(carrier, rails=7)` |
+> | `create_ordered_items_2d(..., name_prefix=name)` | leave out `name_prefix` |
+>
+> USB support is a separate part of the install: `pip install "pylabrobot[usb]==0.2.2"`.
+
 Hand this to whoever sets up the PC connected to the STAR. Do it once; afterwards each hand-off
 is just `git pull` and `python protocols/.../<name>.py --hardware`.
 
@@ -50,5 +68,6 @@ is just `git pull` and `python protocols/.../<name>.py --hardware`.
 
 ## Not yet confirmed
 
-Whether this PC already has PyLabRobot or the libusbK driver set up, and how the team wants to
+Whether this PC has PyLabRobot's USB support and the libusbK driver set up, whether it will be
+upgraded from 0.2.2 to 1.0.0b1, and how the team wants to
 switch between VENUS and PyLabRobot. Confirm and update this file.

@@ -94,6 +94,8 @@ class _Item:
   role: str
   carrier: CarrierFactory
   head96: bool
+  carrier_group: Optional[str]
+  position: Optional[int]
 
 
 @dataclass
@@ -111,19 +113,29 @@ class DeckPlan:
     self._items: List[_Item] = []
 
   def add(self, resource: Resource, role: str, carrier: Optional[CarrierFactory] = None,
-          head96: bool = False) -> Resource:
+          head96: bool = False, carrier_group: Optional[str] = None,
+          position: Optional[int] = None) -> Resource:
     """Ask for a piece of labware on the deck. Returns the same resource, so you can set starting
     volumes on it straight away.
 
     role:    "tips", "source", "working" or "destination" (decides left-to-right order)
     carrier: override the carrier type (normally chosen from the labware type)
     head96:  True if the 96 head uses it (checked against the head's reach)
+    carrier_group and position: put this item at a 1-based position on a dedicated carrier
     """
     if role not in ROLES:
       raise LayoutError(f"role must be one of {ROLES}, not {role!r}")
     if any(i.resource.name == resource.name for i in self._items):
       raise LayoutError(f"Two items are called {resource.name!r}")
-    self._items.append(_Item(resource, role, carrier or carrier_for(resource), head96))
+    if (carrier_group is None) != (position is None):
+      raise LayoutError("carrier_group and position must be provided together")
+    if position is not None and (
+        isinstance(position, bool) or not isinstance(position, int) or position < 1
+    ):
+      raise LayoutError("position must be a positive, 1-based integer")
+    self._items.append(
+      _Item(resource, role, carrier or carrier_for(resource), head96, carrier_group, position)
+    )
     return resource
 
   def build(self) -> STARDeck:
@@ -133,12 +145,41 @@ class DeckPlan:
     counters: Dict[str, int] = {}
     for role in ROLES:
       # group this role's items by carrier type, in order of first appearance
-      groups: Dict[CarrierFactory, List[_Item]] = {}
+      groups: Dict[Tuple[CarrierFactory, Optional[str]], List[_Item]] = {}
       for item in self._items:
         if item.role == role:
-          groups.setdefault(item.carrier, []).append(item)
-      for factory, items in groups.items():
+          groups.setdefault((item.carrier, item.carrier_group), []).append(item)
+      for (factory, carrier_group), items in groups.items():
         kind = CARRIER_LABEL.get(factory.__name__, factory.__name__).split(" ")[0]
+        if carrier_group is not None:
+          counters[kind] = counters.get(kind, 0) + 1
+          carrier = factory(f"{kind}_carrier_{counters[kind]}")
+          width = round(carrier.get_size_x() / TRACK_WIDTH)
+          if track + width - 1 > NUM_TRACKS:
+            raise LayoutError(
+              f"The protocol needs more than the deck's {NUM_TRACKS} tracks. Use fewer tip racks "
+              "or plates per run, or split the protocol."
+            )
+          n_sites = len(carrier.sites)
+          positions = [item.position for item in items]
+          if (
+              len(items) > n_sites
+              or len(set(positions)) != len(positions)
+              or any(pos is None or pos > n_sites for pos in positions)
+          ):
+            raise LayoutError(
+              f"Items in carrier group {carrier_group!r} need unique positions from 1 to "
+              f"{n_sites}."
+            )
+          for item in items:
+            pos = item.position
+            assert pos is not None
+            carrier[pos - 1] = item.resource
+            placements.append(Placement(item.resource.name, role, carrier.name, carrier.model,
+                                        track, pos))
+          deck.assign_child_resource(carrier, track=track)
+          track += width
+          continue
         start = 0
         while start < len(items):
           counters[kind] = counters.get(kind, 0) + 1

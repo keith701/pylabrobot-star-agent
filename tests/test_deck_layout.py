@@ -54,6 +54,33 @@ def test_reservoir_plate_goes_on_a_plate_carrier():
   assert p.carrier_model == "hamilton_plate_carrier_L5_ac"
 
 
+def test_pinned_items_use_requested_positions_on_separate_carriers():
+  plan = DeckPlan()
+  for name, group, position in [
+    ("front_1", "rail_1", 1),
+    ("back_1", "rail_1", 5),
+    ("front_2", "rail_2", 1),
+    ("back_2", "rail_2", 5),
+  ]:
+    plan.add(cor_96_wellplate_360uL_Fb(name=name), role="destination",
+             carrier_group=group, position=position)
+
+  deck = plan.build()
+  placements, _ = layout_of(deck)
+  by_name = {p.resource_name: p for p in placements}
+  assert [(by_name[name].track, by_name[name].position) for name in
+          ("front_1", "back_1", "front_2", "back_2")] == [
+            (1, 1), (1, 5), (7, 1), (7, 5)
+          ]
+  assert deck.get_resource("plate_carrier_1").sites[1].resource is None
+
+
+def test_pinned_position_requires_carrier_group():
+  plan = DeckPlan()
+  with pytest.raises(LayoutError, match="provided together"):
+    plan.add(cor_96_wellplate_360uL_Fb(name="p"), role="destination", position=5)
+
+
 def test_96_head_reach_is_checked():
   plan = DeckPlan()
   for i in range(40):  # 8 tip carriers push the destination out of the 96 head's reach
